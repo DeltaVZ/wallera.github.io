@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>Il primo festival della Wallera</title>
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  html, body { height: 100%; background: #07060c; color: #f3ecff; font: 16px/1.4 system-ui, "Segoe UI", sans-serif; }
+  body { display: flex; flex-direction: column; }
+  #schermo { position: relative; flex: 1; min-height: 0; }
+  #schermo iframe, #player { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+  #comandi { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; justify-content: center; padding: .6rem 16px; background: #120d1d; }
+  #titolo { flex: 1 1 100%; text-align: center; min-height: 1.4em; opacity: .85; }
+  button { font: inherit; min-height: 44px; padding: 0 1rem; color: inherit; background: #2a1c45; border: 1px solid #6d4bb0; border-radius: 6px; cursor: pointer; }
+  button:hover, button:focus-visible { background: #46307a; outline: 2px solid #ffd45c; outline-offset: 2px; }
+  /* dentro il gioco i comandi li mette il gioco */
+  .nel-gioco #comandi { display: none; }
+</style>
+</head>
+<body>
+<main id="schermo"><div id="player"></div></main>
+<nav id="comandi" aria-label="Comandi del video">
+  <p id="titolo" aria-live="polite"></p>
+  <button data-k="video" data-d="-1">Video precedente</button>
+  <button data-k="salta" data-s="-10">Indietro 10 secondi</button>
+  <button data-k="pausa">Pausa o riprendi</button>
+  <button data-k="salta" data-s="10">Avanti 10 secondi</button>
+  <button data-k="video" data-d="1">Video successivo</button>
+</nav>
+<script>
+// Per cambiare rassegna basta cambiare questo codice: è la parte dopo "list=" nel link della playlist.
+const PLAYLIST = 'PLf1Cxoa8C4IhXRTqWZPunXw1THDWSngCG';
+const nelGioco = window.parent !== window;
+if (nelGioco) document.documentElement.classList.add('nel-gioco');
+let yt = null;
+function comando(m) {
+  if (!yt || !yt.getCurrentTime) return;
+  if (m.egone === 'salta') yt.seekTo(Math.max(0, yt.getCurrentTime() + (Number(m.s) || 0)), true);
+  else if (m.egone === 'video') Number(m.d) < 0 ? yt.previousVideo() : yt.nextVideo();
+  else if (m.egone === 'pausa') yt.getPlayerState() === 1 ? yt.pauseVideo() : yt.playVideo();
+}
+function onYouTubeIframeAPIReady() {
+  yt = new YT.Player('player', {
+    width: '100%', height: '100%',
+    playerVars: { listType: 'playlist', list: PLAYLIST, autoplay: 1, loop: 1, playsinline: 1, rel: 0, origin: location.origin },
+    events: {
+      onReady: () => { yt.playVideo(); if (nelGioco) window.parent.postMessage({ egone: 'pronto' }, '*'); },
+      onStateChange: () => { const d = yt.getVideoData && yt.getVideoData(); document.getElementById('titolo').textContent = d && d.title || ''; },
+      onError: () => setTimeout(() => yt.nextVideo(), 1500) // un video non disponibile: si passa al prossimo
+    }
+  });
+}
+addEventListener('message', e => { if (e.source === window.parent && e.data && typeof e.data === 'object') comando(e.data); });
+document.querySelectorAll('button').forEach(b => b.addEventListener('click', () => comando({ egone: b.dataset.k, s: b.dataset.s, d: b.dataset.d })));
+</script>
+<script src="https://www.youtube.com/iframe_api"></script>
+</body>
+</html>
